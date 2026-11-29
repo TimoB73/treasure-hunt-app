@@ -291,8 +291,9 @@ async function buildHunt(
     assertFeasible(meters, params, budget, 'direct')
   }
 
-  // 1. Orte suchen: zuerst besondere Orte; gibt es zu wenige, auch einfache Orte (Teich, Bank, Baum …),
-  //    dann Straßenecken in Tempo-30-Straßen und notfalls ein größerer Umkreis
+  // 1. Orte suchen: Interessante Orte haben Vorrang – erst im normalen, dann im größeren Umkreis.
+  //    Reichen sie nicht, kommen einfache Orte (Teich, Bank, Baum …) und zuletzt Straßenecken
+  //    in Tempo-30-Straßen dazu. Bei der Routenwahl zählen interessante Orte durch ihre höhere Punktzahl mehr.
   const area = searchArea(params, budget)
   const overpassOptions = { onFallback: () => report('places_fallback') }
   const enough = () => pois.length >= params.stationCount * 3
@@ -300,10 +301,9 @@ async function buildHunt(
   let pois: Poi[] = []
   for (const [radius, tier] of [
     [area.radius, 1],
-    [area.radius, 2],
-    [area.radius, 3],
     [area.radius * 1.6, 1],
     [area.radius * 1.6, 2],
+    [area.radius * 1.6, 3],
   ] as const) {
     if (result.elements.length > 0 && enough()) break
     result = mergeOverpass(result, await fetchOverpass(buildOverpassQuery(area.center, radius, tier), overpassOptions))
