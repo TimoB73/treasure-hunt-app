@@ -95,5 +95,7 @@ export interface HuntDoc {
     /** Geschätzte Weglänge für eine Gruppe in Metern */
     routeMeters: number
     estimatedMinutes: number
+    /** true, wenn OpenRouteService nicht antwortete und Weglängen aus der Luftlinie geschätzt wurden */
+    distancesEstimated?: boolean
   }
 }

@@ -89,14 +89,33 @@ export const FACT_TAGS = [
   'wikipedia',
 ]
 
+/** Wohnstraßen, die als ruhig gelten: Tempo 30 (oder langsamer) bzw. verkehrsberuhigt */
+const QUIET_STREETS = '^(residential|living_street)$'
+
 /**
  * Overpass-Abfrage für Orte und Hauptstraßen im Umkreis.
- * `tier` 1 = besondere Orte, 2 = einfache Orte (Bänke, Teiche, Bäume …), je Art begrenzt.
+ * `tier` 1 = besondere Orte, 2 = einfache Orte (Bänke, Teiche, Bäume …), je Art begrenzt,
+ * 3 = ruhige Straßen (Tempo 30, Spielstraßen), aus denen Straßenecken als letzte Reserve entstehen.
  */
-export function buildOverpassQuery(center: LatLng, radius: number, tier: 1 | 2 = 1): string {
+export function buildOverpassQuery(center: LatLng, radius: number, tier: 1 | 2 | 3 = 1): string {
   const around = `(around:${Math.round(radius)},${center.lat.toFixed(6)},${center.lng.toFixed(6)})`
   const roads = `way${around}[highway~"${MAJOR_ROADS}"];
 out geom;`
+  if (tier === 3) {
+    const quiet = `way${around}[highway~"${QUIET_STREETS}"]`
+    return `[out:json][timeout:40];
+(
+  ${quiet}[maxspeed~"^(30|20|10|5|walk)$"];
+  ${quiet}["zone:maxspeed"~"30"];
+  ${quiet}["maxspeed:type"~"30|zone"];
+  ${quiet}["source:maxspeed"~"30|zone"];
+  way${around}[highway=living_street];
+)->.w;
+.w out body;
+node(w.w);
+out skel qt;
+${roads}`
+  }
   if (tier === 1) {
     const pois = CATEGORIES.filter((c) => !c.tier).map((c) => `  nwr${around}${c.filter};`).join('\n')
     return `[out:json][timeout:40];
@@ -128,6 +147,8 @@ interface OverpassElement {
   center?: { lat: number; lon: number }
   bounds?: { minlat: number; minlon: number; maxlat: number; maxlon: number }
   geometry?: { lat: number; lon: number }[]
+  /** Knoten-IDs eines Wegs (nur bei „out body“) */
+  nodes?: number[]
   tags?: Record<string, string>
 }
 
@@ -305,6 +326,47 @@ export function extractPois(result: OverpassResult, params: Pick<HuntParams, 'ag
     })
   }
   return pois
+}
+
+/**
+ * Straßenecken in ruhigen Straßen (Tempo 30, Spielstraße) – letzte Reserve, wenn es zu wenige Orte gibt.
+ * Eine Ecke ist ein Knoten, an dem sich mindestens zwei verschieden benannte ruhige Straßen treffen.
+ */
+export function extractStreetCorners(result: OverpassResult, params: Pick<HuntParams, 'age'>): Poi[] {
+  const coords = new Map<number, LatLng>()
+  for (const el of result.elements) {
+    if (el.type === 'node' && el.lat != null && el.lon != null) coords.set(el.id, { lat: el.lat, lng: el.lon })
+  }
+  // Knoten → Namen der Straßen, die ihn berühren
+  const streetsAt = new Map<number, Set<string>>()
+  for (const el of result.elements) {
+    if (el.type !== 'way' || !el.nodes || !new RegExp(QUIET_STREETS).test(el.tags?.highway ?? '')) continue
+    const street = el.tags?.name?.trim() || `#${el.id}`
+    for (const node of el.nodes) {
+      if (!streetsAt.has(node)) streetsAt.set(node, new Set())
+      streetsAt.get(node)!.add(street)
+    }
+  }
+  const roads = majorRoads(result)
+  const clearance = roadClearance(params)
+  const corners: Poi[] = []
+  for (const [node, streets] of streetsAt) {
+    const position = coords.get(node)
+    if (streets.size < 2 || !position) continue
+    if (roads.some((road) => distanceToPolyline(position, road) < clearance)) continue
+    const named = [...streets].filter((n) => !n.startsWith('#')).sort()
+    const name = named.length >= 2 ? `Ecke ${named[0]} / ${named[1]}` : null
+    corners.push({
+      osmId: `node/${node}`,
+      position,
+      kind: 'corner',
+      kindLabel: 'Straßenecke',
+      name,
+      tags: name ? { name } : {},
+      score: 0.4,
+    })
+  }
+  return corners
 }
 
 /**

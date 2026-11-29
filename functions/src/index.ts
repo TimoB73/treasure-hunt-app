@@ -16,10 +16,11 @@ import {
 } from './access.js'
 import { UserFacingError, missingSecret } from './errors.js'
 import { distanceMeters } from './geo.js'
-import { fetchDistanceMatrix } from './ors.js'
+import { distanceMatrix } from './ors.js'
 import {
   buildOverpassQuery,
   extractPois,
+  extractStreetCorners,
   fetchOverpass,
   isNearMajorRoad,
   mergeOverpass,
@@ -277,8 +278,8 @@ async function buildHunt(
 
   // 0. Bei vorgegebenem Ziel zuerst prüfen, ob die Strecke in der Dauer überhaupt schaffbar ist
   if (params.goal) {
-    const direct = await fetchDistanceMatrix([params.start, params.goal], params.mode, keys.ors)
-    const meters = direct[0][1]
+    const direct = await distanceMatrix([params.start, params.goal], params.mode, keys.ors)
+    const meters = direct.matrix[0][1]
     if (!Number.isFinite(meters)) {
       throw new UserFacingError(
         'failed-precondition',
@@ -290,8 +291,9 @@ async function buildHunt(
     assertFeasible(meters, params, budget, 'direct')
   }
 
-  // 1. Orte suchen: zuerst besondere Orte; gibt es zu wenige, auch einfache Orte (Teich, Bank, Baum …)
-  //    und notfalls in größerem Umkreis
+  // 1. Orte suchen: Interessante Orte haben Vorrang – erst im normalen, dann im größeren Umkreis.
+  //    Reichen sie nicht, kommen einfache Orte (Teich, Bank, Baum …) und zuletzt Straßenecken
+  //    in Tempo-30-Straßen dazu. Bei der Routenwahl zählen interessante Orte durch ihre höhere Punktzahl mehr.
   const area = searchArea(params, budget)
   const overpassOptions = { onFallback: () => report('places_fallback') }
   const enough = () => pois.length >= params.stationCount * 3
@@ -299,13 +301,13 @@ async function buildHunt(
   let pois: Poi[] = []
   for (const [radius, tier] of [
     [area.radius, 1],
-    [area.radius, 2],
     [area.radius * 1.6, 1],
     [area.radius * 1.6, 2],
+    [area.radius * 1.6, 3],
   ] as const) {
     if (result.elements.length > 0 && enough()) break
     result = mergeOverpass(result, await fetchOverpass(buildOverpassQuery(area.center, radius, tier), overpassOptions))
-    pois = extractPois(result, params)
+    pois = [...extractPois(result, params), ...extractStreetCorners(result, params)]
   }
   if (params.goal && !params.accept?.includes('goal_at_road') && isNearMajorRoad(result, params.goal, params)) {
     throw new UserFacingError(
@@ -338,7 +340,11 @@ async function buildHunt(
 
   // 2. Echte Weglängen und Routenauswahl
   report('route')
-  const matrix = await fetchDistanceMatrix([params.start, ...candidates.map((c) => c.position)], params.mode, keys.ors)
+  const { matrix, estimated } = await distanceMatrix(
+    [params.start, ...candidates.map((c) => c.position)],
+    params.mode,
+    keys.ors,
+  )
   const id = getFirestore().collection('hunts').doc().id
   // Gleiche Eckdaten → gleiche Route, damit „Trotzdem erzeugen“ dieselbe Route liefert
   const plan = selectRoute(params.start, candidates, matrix, params, budget, seededRandom(routeSeed(params)), fixedGoal)
@@ -385,6 +391,7 @@ async function buildHunt(
     stats: {
       routeMeters,
       estimatedMinutes: Math.round(routeMeters / budget.metersPerMinute + params.stationCount * budget.stationMinutes),
+      ...(estimated ? { distancesEstimated: true } : {}),
     },
   }
 }
