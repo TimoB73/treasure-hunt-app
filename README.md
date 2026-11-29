@@ -39,6 +39,8 @@ Ablauf der Cloud Function `generateHunt` (`functions/src/index.ts`, Region europ
 
 **Einwände annehmen:** Ist die Strecke länger als die gewählte Dauer, liegt das eigene Ziel an einer Hauptstraße oder gibt es zu wenige Orte, bietet die App einen Knopf an („Trotzdem so erzeugen – dauert ca. X Minuten“, „Mit 4 Stationen erzeugen“). Gleiche Eckdaten ergeben dieselbe Route, die angenommene Route bleibt also erhalten.
 
+**Ausfallsicherheit:** OpenRouteService läuft seit 24.11.2026 unter `api.heigit.org/openrouteservice` (die alte Adresse antwortet mit HTTP 410). Ist der Dienst nicht erreichbar, schätzt die App die Weglängen aus der Luftlinie × Umwegfaktor (zu Fuß 1,3, Rad 1,25) und weist in der Übersicht darauf hin. Als letzte Reserve nach den einfachen Orten nutzt die Ortssuche Straßenecken in Tempo-30-Straßen und Spielstraßen (nie an Hauptstraßen).
+
 **Einfache Orte:** Gibt es zu wenige besondere Orte, ergänzt die Ortssuche einfache Orte (Teich, Bücherschrank, Trinkbrunnen, Sportplatz, Bank, Briefkasten, Baum …), die schlechter bewertet werden und nur bei Bedarf zum Zug kommen.
 
 **Wünsche & Besonderheiten:** Freitext (bis 2000 Zeichen) für Anlass, Namen, Themenwunsch oder eine eigene Hintergrundgeschichte; Claude baut ihn ein, die Regeln (keine erfundenen Ortsfakten, Sicherheit) gelten weiter.

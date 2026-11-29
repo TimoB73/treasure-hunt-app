@@ -3,6 +3,7 @@ import {
   OVERPASS_ENDPOINTS,
   buildOverpassQuery,
   extractPois,
+  extractStreetCorners,
   fetchOverpass,
   mergeOverpass,
   thinOut,
@@ -152,5 +153,47 @@ describe('einfache Orte', () => {
     const a: OverpassResult = { elements: [{ type: 'node', id: 1 }] }
     const b: OverpassResult = { elements: [{ type: 'node', id: 1 }, { type: 'node', id: 2 }] }
     expect(mergeOverpass(a, b).elements.map((e) => e.id)).toEqual([1, 2])
+  })
+})
+
+describe('Straßenecken in Tempo-30-Straßen', () => {
+  it('fragt ruhige Straßen mit ihren Knoten ab', () => {
+    const q = buildOverpassQuery({ lat: 52, lng: 13 }, 500, 3)
+    expect(q).toContain('[maxspeed~"^(30|20|10|5|walk)$"]')
+    expect(q).toContain('"zone:maxspeed"~"30"')
+    expect(q).toContain('node(w.w);')
+  })
+
+  it('findet Ecken, an denen sich verschieden benannte ruhige Straßen treffen', () => {
+    const result: OverpassResult = {
+      elements: [
+        { type: 'way', id: 1, nodes: [10, 11, 12], tags: { highway: 'residential', name: 'Amselweg', maxspeed: '30' } },
+        { type: 'way', id: 2, nodes: [12, 13], tags: { highway: 'residential', name: 'Birkenstraße', maxspeed: '30' } },
+        // gleiche Straße in zwei Abschnitten – kein Eck
+        { type: 'way', id: 3, nodes: [13, 14], tags: { highway: 'residential', name: 'Birkenstraße', maxspeed: '30' } },
+        { type: 'node', id: 10, lat: 52.0, lon: 13.0 },
+        { type: 'node', id: 11, lat: 52.001, lon: 13.0 },
+        { type: 'node', id: 12, lat: 52.002, lon: 13.0 },
+        { type: 'node', id: 13, lat: 52.002, lon: 13.001 },
+        { type: 'node', id: 14, lat: 52.002, lon: 13.002 },
+      ],
+    }
+    const corners = extractStreetCorners(result, { age: 30 })
+    expect(corners).toHaveLength(1)
+    expect(corners[0]).toMatchObject({ osmId: 'node/12', kindLabel: 'Straßenecke', name: 'Ecke Amselweg / Birkenstraße' })
+  })
+
+  it('lässt Ecken an Hauptstraßen weg', () => {
+    const result: OverpassResult = {
+      elements: [
+        { type: 'way', id: 1, nodes: [1, 2], tags: { highway: 'residential', name: 'A' } },
+        { type: 'way', id: 2, nodes: [2, 3], tags: { highway: 'residential', name: 'B' } },
+        { type: 'node', id: 1, lat: 48.001, lon: 11.0 },
+        { type: 'node', id: 2, lat: 48.0001, lon: 11.005 },
+        { type: 'node', id: 3, lat: 48.001, lon: 11.01 },
+        road,
+      ],
+    }
+    expect(extractStreetCorners(result, { age: 30 })).toEqual([])
   })
 })

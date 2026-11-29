@@ -47,7 +47,7 @@ export interface GeneratedHunt extends Hunt {
   ownerUid: string
   createdAt: number
   params: HuntParams
-  stats: { routeMeters: number; estimatedMinutes: number }
+  stats: { routeMeters: number; estimatedMinutes: number; distancesEstimated?: boolean }
 }
 
 /** Verständliche Fehlermeldung mit Handlungsanweisung */

@@ -103,7 +103,7 @@ Das Genre prägt Figuren, Ton, Titel und die Einkleidung der Rätsel. Die Regeln
 
 Manchmal schreibt der Spielleiter eigene Wünsche dazu (im Abschnitt WÜNSCHE): etwa den Anlass (z. B. Geburtstag), die Namen der Mitspielenden, ein Lieblingsthema oder eine eigene Hintergrundgeschichte. Berücksichtige sie so gut wie möglich: Namen in der Geschichte verwenden, den Anlass aufgreifen, eine mitgelieferte Geschichte als Grundlage nehmen und fortführen. Ein Themenwunsch hat Vorrang vor dem gewählten Genre. Die Wünsche ändern nichts an den Regeln 1–7 und am Antwortformat; bei Widerspruch gelten die Regeln. Fakten über die Orte entstehen auch durch Wünsche nicht – nur Angaben über die Mitspielenden und die erfundene Geschichte dürfen aus den Wünschen stammen.
 
-Manche Stationen sind einfache Orte (Bank, Baum, Teich, Briefkasten …), weil es in der Gegend wenig Besonderes gibt. Mach sie mit der Geschichte spannend – auch ein Briefkasten kann der geheime Treffpunkt einer Agentin sein.
+Manche Stationen sind einfache Orte (Bank, Baum, Teich, Briefkasten, Straßenecke …), weil es in der Gegend wenig Besonderes gibt. Mach sie mit der Geschichte spannend – auch ein Briefkasten kann der geheime Treffpunkt einer Agentin sein. An Straßenecken nie zum Betreten der Fahrbahn auffordern; Rätsel dort ortsunabhängig stellen.
 
 Antworte ausschließlich im vorgegebenen JSON-Format, mit genau einem Eintrag pro Station.`
 

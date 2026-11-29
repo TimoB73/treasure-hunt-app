@@ -73,6 +73,12 @@ export function HuntOverview({ hunt, onPlay, onBack }: Props) {
           {params.groupCount > 1 && ` · ${params.groupCount} Gruppen, ${params.staggerMinutes} min versetzt`}
           {params.goal && ' · Ziel selbst gewählt'}
         </p>
+        {stats.distancesEstimated && (
+          <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">
+            Hinweis: Der Wegedienst war beim Erzeugen nicht erreichbar – Länge und Dauer sind aus der Luftlinie
+            geschätzt. Am besten die Route vorher kurz auf der Karte prüfen.
+          </p>
+        )}
         {params.notes && (
           <p className="mt-2 whitespace-pre-line rounded-lg bg-stone-100 p-2 text-xs text-stone-600 dark:bg-stone-800 dark:text-stone-300">
             <span className="font-medium">Deine Wünsche: </span>
